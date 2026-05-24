@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SFMC HTML Processor</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #0a0e1a;
+    --surface:  #111827;
+    --border:   #1e2d45;
+    --accent:   #00d4ff;
+    --accent2:  #0066ff;
+    --ok:       #00e676;
+    --warn:     #ffab00;
+    --err:      #ff5252;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --font-h:   'Syne', sans-serif;
+    --font-m:   'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-m);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── GRID BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    margin-bottom: 48px;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 4px 12px;
+    border-radius: 2px;
+    margin-bottom: 20px;
+  }
+
+  h1 {
+    font-family: var(--font-h);
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    color: #fff;
+  }
+
+  h1 span {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .subtitle {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ── STEPS ── */
+  .steps {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 40px;
+    flex-wrap: wrap;
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .step-divider {
+    width: 24px;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 28px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.4;
+  }
+
+  .card-title {
+    font-family: var(--font-h);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title svg {
+    width: 14px;
+    height: 14px;
+    opacity: 0.8;
+  }
+
+  /* ── DROPZONE ── */
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.04);
+  }
+
+  .dropzone input[type=file] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .drop-icon {
+    font-size: 36px;
+    margin-bottom: 12px;
+  }
+
+  .drop-text {
+    font-family: var(--font-h);
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 6px;
+  }
+
+  .drop-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .file-selected {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--accent);
+  }
+
+  .file-selected.visible { display: flex; }
+
+  /* ── GRID 2 COLS ── */
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  @media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } }
+
+  /* ── INPUTS ── */
+  .field { display: flex; flex-direction: column; gap: 6px; }
+
+  label {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  input {
+    background: #0d1420;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-family: var(--font-m);
+    font-size: 12px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--muted); font-size: 11px; }
+
+  /* ── BUTTON ── */
+  .btn {
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-family: var(--font-h);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* ── SPINNER ── */
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── RESULTS ── */
+  #results { display: none; }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .result-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-h);
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .status-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 8px var(--ok);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  .btn-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: var(--ok);
+    color: #000;
+    border: none;
+    border-radius: 5px;
+    font-family: var(--font-h);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity 0.2s;
+  }
+
+  .btn-download:hover { opacity: 0.85; }
+
+  /* ── LOG ── */
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+
+  .log-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 11px;
+    line-height: 1.5;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.02);
+  }
+
+  .log-ok    { color: var(--ok); }
+  .log-added { color: var(--accent); }
+  .log-info  { color: var(--muted); }
+  .log-warn  { color: var(--warn); }
+  .log-error { color: var(--err); }
+
+  .log-icon { flex-shrink: 0; font-size: 12px; }
+
+  /* ── HTML PREVIEW ── */
+  .html-output {
+    background: #070b12;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: #7ec8e3;
+    max-height: 200px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-family: var(--font-m);
+  }
+
+  /* ── COPY BTN ── */
+  .btn-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-family: var(--font-m);
+    font-size: 11px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+
+  .btn-copy:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── ERROR BANNER ── */
+  .error-banner {
+    display: none;
+    background: rgba(255,82,82,0.1);
+    border: 1px solid rgba(255,82,82,0.3);
+    border-radius: 6px;
+    padding: 14px 18px;
+    color: var(--err);
+    font-size: 12px;
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <div class="badge">Salesforce Marketing Cloud</div>
+    <h1>HTML <span>Processor</span></h1>
+    <p class="subtitle">Subí el ZIP con el HTML y las imágenes. El procesador sube todo a Content Builder,<br>reemplaza los links y agrega los tags requeridos por SFMC automáticamente.</p>
+  </header>
+
+  <!-- STEPS -->
+  <div class="steps">
+    <div class="step"><div class="step-num">1</div><span>Subí el ZIP</span></div>
+    <div class="step-divider"></div>
+    <div class="step"><div class="step-num">2</div><span>Credenciales SFMC</span></div>
+    <div class="step-divider"></div>
+    <div class="step"><div class="step-num">3</div><span>Nombre de carpeta</span></div>
+    <div class="step-divider"></div>
+    <div class="step"><div class="step-num">4</div><span>HTML listo</span></div>
+  </div>
+
+  <div id="error-banner" class="error-banner"></div>
+
+  <!-- ZIP UPLOAD -->
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      01 — Archivo ZIP
+    </div>
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="zipInput" accept=".zip"/>
+      <div class="drop-icon">📦</div>
+      <div class="drop-text">Arrastrá el ZIP o hacé click</div>
+      <div class="drop-sub">Debe contener el index.html y las imágenes</div>
+    </div>
+    <div class="file-selected" id="fileSelected">
+      <span>📄</span>
+      <span id="fileName"></span>
+    </div>
+  </div>
+
+  <!-- SFMC CREDENTIALS -->
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+      02 — Credenciales SFMC
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>Client ID</label>
+        <input type="text" id="clientId" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx"/>
+      </div>
+      <div class="field">
+        <label>Client Secret</label>
+        <input type="password" id="clientSecret" placeholder="••••••••••••••••"/>
+      </div>
+      <div class="field">
+        <label>Subdomain (stack key)</label>
+        <input type="text" id="subdomain" placeholder="mc563abc123def456"/>
+      </div>
+      <div class="field">
+        <label>Account ID (MID)</label>
+        <input type="text" id="accountId" placeholder="1234567"/>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOLDER -->
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+      03 — Carpeta en Content Builder
+    </div>
+    <div class="field">
+      <label>Nombre de carpeta</label>
+      <input type="text" id="folder" placeholder="Payway/QR-Cuotas-Junio" value="EmailTemplates"/>
+    </div>
+    <p style="font-size:10px;color:var(--muted);margin-top:8px;">Si la carpeta no existe, se crea automáticamente.</p>
+  </div>
+
+  <!-- PROCESS BUTTON -->
+  <button class="btn" id="processBtn" onclick="processHTML()">
+    <div class="spinner" id="spinner"></div>
+    <span id="btnText">⚡ Procesar HTML</span>
+  </button>
+
+  <!-- RESULTS -->
+  <div id="results">
+    <div class="card" style="margin-top:24px;">
+      <div class="result-header">
+        <div class="result-status">
+          <div class="status-dot"></div>
+          <span>Procesado correctamente</span>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn-copy" onclick="copyHTML()">📋 Copiar HTML</button>
+          <a class="btn-download" id="downloadBtn" download="sfmc_ready.html">⬇ Descargar HTML</a>
+        </div>
+      </div>
+
+      <!-- LOG -->
+      <div class="card-title" style="margin-bottom:12px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Reporte de cambios
+      </div>
+      <div class="log-list" id="logList"></div>
+    </div>
+
+    <!-- HTML PREVIEW -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        Preview HTML (primeras líneas)
+      </div>
+      <div class="html-output" id="htmlPreview"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let processedHTML = '';
+
+  // Drag & drop
+  const dropzone = document.getElementById('dropzone');
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) setFile(file);
+  });
+
+  document.getElementById('zipInput').addEventListener('change', e => {
+    if (e.target.files[0]) setFile(e.target.files[0]);
+  });
+
+  function setFile(file) {
+    document.getElementById('fileName').textContent = `${file.name} (${(file.size/1024).toFixed(1)} KB)`;
+    document.getElementById('fileSelected').classList.add('visible');
+  }
+
+  async function processHTML() {
+    const zipInput = document.getElementById('zipInput');
+    if (!zipInput.files[0]) { showError('Seleccioná un archivo ZIP primero.'); return; }
+
+    const config = {
+      clientId:     document.getElementById('clientId').value.trim(),
+      clientSecret: document.getElementById('clientSecret').value.trim(),
+      subdomain:    document.getElementById('subdomain').value.trim(),
+      accountId:    document.getElementById('accountId').value.trim(),
+    };
+
+    if (!config.clientId || !config.clientSecret || !config.subdomain || !config.accountId) {
+      showError('Completá todas las credenciales de SFMC.'); return;
+    }
+
+    hideError();
+    setLoading(true);
+
+    const formData = new FormData();
+    formData.append('zipfile', zipInput.files[0]);
+    formData.append('clientId',     config.clientId);
+    formData.append('clientSecret', config.clientSecret);
+    formData.append('subdomain',    config.subdomain);
+    formData.append('accountId',    config.accountId);
+    formData.append('folder',       document.getElementById('folder').value.trim());
+
+    try {
+      const res  = await fetch('/process', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      setLoading(false);
+
+      if (!data.success) {
+        showError(data.error || 'Error procesando el HTML.');
+        renderLogs(data.logs || []);
+        return;
+      }
+
+      processedHTML = data.html;
+      renderLogs(data.logs || []);
+      renderHTML(data.html);
+      setupDownload(data.html);
+      document.getElementById('results').style.display = 'block';
+      document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+
+    } catch(e) {
+      setLoading(false);
+      showError(`Error de conexión: ${e.message}`);
+    }
+  }
+
+  function renderLogs(logs) {
+    const iconMap = { ok: '✅', added: '➕', info: '→', warning: '⚠️', error: '❌' };
+    const classMap = { ok: 'log-ok', added: 'log-added', info: 'log-info', warning: 'log-warn', error: 'log-error' };
+    const list = document.getElementById('logList');
+    list.innerHTML = logs.map(l => `
+      <div class="log-item ${classMap[l.status] || 'log-info'}">
+        <span class="log-icon">${iconMap[l.status] || '·'}</span>
+        <span>${l.msg}</span>
+      </div>`).join('');
+  }
+
+  function renderHTML(html) {
+    document.getElementById('htmlPreview').textContent = html.substring(0, 1200) + '\n\n[...]';
+  }
+
+  function setupDownload(html) {
+    const blob = new Blob([html], { type: 'text/html' });
+    const url  = URL.createObjectURL(blob);
+    document.getElementById('downloadBtn').href = url;
+  }
+
+  function copyHTML() {
+    navigator.clipboard.writeText(processedHTML).then(() => {
+      const btn = document.querySelector('.btn-copy');
+      btn.textContent = '✅ Copiado';
+      setTimeout(() => btn.textContent = '📋 Copiar HTML', 2000);
+    });
+  }
+
+  function setLoading(loading) {
+    const btn = document.getElementById('processBtn');
+    btn.disabled = loading;
+    document.getElementById('spinner').style.display = loading ? 'block' : 'none';
+    document.getElementById('btnText').textContent = loading ? 'Procesando...' : '⚡ Procesar HTML';
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-banner');
+    el.textContent = `❌ ${msg}`;
+    el.style.display = 'block';
+  }
+
+  function hideError() {
+    document.getElementById('error-banner').style.display = 'none';
+  }
+</script>
+</body>
+</html>
